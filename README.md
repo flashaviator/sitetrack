@@ -40,7 +40,7 @@ spacing, so the *العربية* switch flips the whole interface to right-to-le
 1. Create an account at supabase.com and a new project. Pick a region close to the site (e.g. Frankfurt or Mumbai for the UAE).
 2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and run it.
 3. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". People join only by invitation.
-4. **Authentication → URL Configuration**: set *Site URL* to your app address (e.g. `https://sitetrack.vercel.app`, or `http://localhost:3000` while testing) and add `<that address>/auth/confirm` under *Redirect URLs*.
+4. **Authentication → URL Configuration**: set *Site URL* to your app address (e.g. `https://sitetrack-yourcompany.netlify.app`, or `http://localhost:3000` while testing) and add `<that address>/auth/confirm` under *Redirect URLs*.
 5. **Authentication → Email Templates**: in **Invite user**, replace the link with
    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/account`
    and in **Reset password** with
@@ -64,10 +64,15 @@ The **first account created becomes the administrator**. With sign-ups turned
 off, create it in Supabase: **Authentication → Users → Add user → Create new user**
 (tick *Auto confirm*). Sign in with it, then invite everyone else from **Users**.
 
-### 5. Put it online — Vercel, free
-Push this folder to a GitHub repository, import it at vercel.com, add the same
-environment variables (set `NEXT_PUBLIC_SITE_URL` to the Vercel address), deploy,
-and update the Site URL in Supabase step 1.4.
+### 5. Put it online — Netlify, free
+1. Create an account at netlify.com and sign in with GitHub.
+2. **Add new site → Import an existing project → GitHub**, pick the `sitetrack` repository.
+   Netlify detects Next.js and uses the settings in `netlify.toml`; leave them as they are.
+3. Before the first deploy, open **Site configuration → Environment variables** and add every
+   variable from `.env.example` with your real values. Set `NEXT_PUBLIC_SITE_URL` to the
+   Netlify address (e.g. `https://sitetrack-yourcompany.netlify.app`).
+4. Deploy, then put the same address in Supabase step 1.4 (Site URL and Redirect URLs).
+Every push to the `main` branch redeploys automatically.
 
 ## Notes
 - Free Supabase projects pause after a week with no activity; daily use keeps it awake, and a paused project keeps its data.
