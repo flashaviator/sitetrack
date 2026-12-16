@@ -45,7 +45,7 @@ spacing, so the *العربية* switch flips the whole interface to right-to-le
    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/account`
    and in **Reset password** with
    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/account`
-6. **Project Settings → API**: copy the Project URL, the `anon` key and the `service_role` key.
+6. **Project Settings → API Keys**: copy the Project URL, the publishable key (`sb_publishable_…`) and a secret key (`sb_secret_…`). The secret key goes only into `.env.local` and Netlify, never into chat or the repository.
 
 ### 2. Resend (email) — free, 3,000 emails a month, 100 a day
 1. Create an account at resend.com and an API key.
