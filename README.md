@@ -41,10 +41,7 @@ spacing, so the *العربية* switch flips the whole interface to right-to-le
 2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and run it.
 3. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". People join only by invitation.
 4. **Authentication → URL Configuration**: set *Site URL* to your app address (e.g. `https://sitetrack-yourcompany.netlify.app`, or `http://localhost:3000` while testing) and add `<that address>/auth/confirm` under *Redirect URLs*.
-5. **Authentication → Email Templates**: in **Invite user**, replace the link with
-   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/account`
-   and in **Reset password** with
-   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/account`
+5. **Email templates**: the default Supabase templates work as they are. (Editing them needs custom SMTP, step 2.3.)
 6. **Project Settings → API Keys**: copy the Project URL, the publishable key (`sb_publishable_…`) and a secret key (`sb_secret_…`). The secret key goes only into `.env.local` and Netlify, never into chat or the repository.
 
 ### 2. Resend (email) — free, 3,000 emails a month, 100 a day
@@ -73,6 +70,11 @@ off, create it in Supabase: **Authentication → Users → Add user → Create n
    Netlify address (e.g. `https://sitetrack-yourcompany.netlify.app`).
 4. Deploy, then put the same address in Supabase step 1.4 (Site URL and Redirect URLs).
 Every push to the `main` branch redeploys automatically.
+
+### 6. Your own domain (e.g. ankconstructions.ae)
+1. Netlify → **Domain management → Add a domain** → enter the domain, then follow Netlify's DNS instructions at your domain registrar. HTTPS is issued automatically.
+2. When the domain opens the app, change `NEXT_PUBLIC_SITE_URL` in Netlify to `https://ankconstructions.ae` and redeploy.
+3. Supabase Site URL and Redirect URLs already list the domain.
 
 ## Notes
 - Free Supabase projects pause after a week with no activity; daily use keeps it awake, and a paused project keeps its data.
