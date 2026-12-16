@@ -1,26 +1,83 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  Palette: sand and stone neutrals with a deep green accent and a bronze
+  secondary, the restrained look used by Gulf developers and authorities.
+  All spacing uses logical properties (ps/pe/ms/me/start/end) so the layout
+  mirrors correctly when the page is switched to Arabic (dir="rtl").
+*/
+@theme {
+  --color-sand-50: #faf8f4;
+  --color-sand-100: #f4f1ea;
+  --color-sand-200: #ebe5d8;
+  --color-sand-300: #e3ddd0;
+  --color-stone-500: #7a6e5a;
+  --color-stone-700: #4a4336;
+  --color-ink: #1d1b17;
+  --color-accent: #123c3a;
+  --color-accent-600: #1b524f;
+  --color-accent-50: #e7efed;
+  --color-bronze: #9a6b3a;
+  --color-bronze-50: #f5ece1;
+  --color-alert: #a23b2a;
+  --color-alert-50: #f7e7e3;
+
+  --font-sans: var(--font-plex), var(--font-plex-ar), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html[dir="rtl"] {
+  --font-sans: var(--font-plex-ar), var(--font-plex), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-sand-100);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+}
+
+@layer components {
+  .btn, .btn-primary, .btn-secondary, .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-accent text-white hover:bg-accent-600;
+  }
+  .btn-secondary {
+    @apply border border-sand-300 bg-white text-ink hover:bg-sand-50;
+  }
+  .btn-danger {
+    @apply border border-alert/30 bg-white text-alert hover:bg-alert-50;
+  }
+  .input {
+    @apply block w-full rounded border border-sand-300 bg-white px-3 py-2.5 text-sm text-ink placeholder:text-stone-500/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-stone-500;
+  }
+  .card {
+    @apply rounded-md border border-sand-300 bg-white;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-stone-500;
+  }
+  .page-title {
+    @apply text-2xl font-semibold tracking-tight text-ink md:text-3xl;
+  }
+  .table {
+    @apply w-full border-collapse text-sm;
+  }
+  .table th {
+    @apply border-b-2 border-accent px-3 py-2.5 text-start text-xs font-semibold uppercase tracking-wider text-stone-500;
+  }
+  .table td {
+    @apply border-b border-sand-200 px-3 py-3 align-top;
+  }
+  .table .num {
+    @apply text-end tabular-nums;
+  }
+  .badge {
+    @apply inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-semibold;
+  }
 }

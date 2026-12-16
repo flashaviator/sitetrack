@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SiteTrack
 
-## Getting Started
+Daily material tracking for aluminium window, curtain wall and cladding sites.
+Foremen, site engineers and project managers submit a daily report per site
+(received, consumed and required quantities per material). Project managers get
+an email with each report and see the totals on a dashboard.
 
-First, run the development server:
+**Built with** Next.js 15, Supabase (Postgres, auth, realtime chat) and Resend (email).
+All three have free plans that cover a single company's use.
 
+## What it does
+
+| Area | Who | What |
+|---|---|---|
+| Daily report | Everyone on a site | One report per person, site and day: material lines with received / consumed / required, needed-by date, location, remarks, manpower, work done, issues. Editable until the PM marks it reviewed. |
+| Dashboard | Everyone (PM view) | Per site and date: who has reported, material movement for the day, total consumed to date, stock on site (received minus consumed), open requirements for the last 14 days with overdue dates flagged. |
+| Reports | Everyone | Filter by site and date range; PMs mark reports reviewed, which locks them. |
+| Materials | PM, admin | Material catalogue (18 typical facade items are preloaded). Archive items no longer used. |
+| Sites | PM, admin | Create sites and assign the team. |
+| Messages | Everyone | One-to-one chats and groups (optionally tied to a site), live updates. |
+| Users | Admin | Invite by email, set role, deactivate. |
+
+**Roles:** Administrator, Project manager, Site engineer, Foreman. Permissions are
+enforced in the database with row level security, not only in the interface.
+
+**Emails sent**
+- A daily report is submitted or updated: the PMs assigned to that site (all PMs if none are assigned). Requirements are highlighted in the subject.
+- Someone is added to a site or a group.
+- A new chat message: sent only for the first unread message, so a busy chat does not flood inboxes.
+- Invitations and password resets (sent by Supabase).
+Each person can switch notifications off under *My account*.
+
+**Design:** sand and stone neutrals, deep green accent, bronze for requirements,
+IBM Plex Sans with its Arabic companion. Layout uses logical (start/end)
+spacing, so the *العربية* switch flips the whole interface to right-to-left.
+
+## Setup (about 20 minutes)
+
+### 1. Supabase (database and login) — free
+1. Create an account at supabase.com and a new project. Pick a region close to the site (e.g. Frankfurt or Mumbai for the UAE).
+2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and run it.
+3. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". People join only by invitation.
+4. **Authentication → URL Configuration**: set *Site URL* to your app address (e.g. `https://sitetrack.vercel.app`, or `http://localhost:3000` while testing) and add `<that address>/auth/confirm` under *Redirect URLs*.
+5. **Authentication → Email Templates**: in **Invite user**, replace the link with
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/account`
+   and in **Reset password** with
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/account`
+6. **Project Settings → API**: copy the Project URL, the `anon` key and the `service_role` key.
+
+### 2. Resend (email) — free, 3,000 emails a month, 100 a day
+1. Create an account at resend.com and an API key.
+2. Until you verify your company domain (Domains → Add), Resend only delivers to your own address. Verify the domain to email the team.
+3. Recommended: in Supabase **Authentication → Emails → SMTP Settings**, enable custom SMTP with host `smtp.resend.com`, port `465`, user `resend`, password = your Resend API key. Supabase's built-in sender is limited to a few emails an hour, which is too few for invitations.
+
+### 3. Run it
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # fill in the values
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 4. First admin
+The **first account created becomes the administrator**. With sign-ups turned
+off, create it in Supabase: **Authentication → Users → Add user → Create new user**
+(tick *Auto confirm*). Sign in with it, then invite everyone else from **Users**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 5. Put it online — Vercel, free
+Push this folder to a GitHub repository, import it at vercel.com, add the same
+environment variables (set `NEXT_PUBLIC_SITE_URL` to the Vercel address), deploy,
+and update the Site URL in Supabase step 1.4.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Notes
+- Free Supabase projects pause after a week with no activity; daily use keeps it awake, and a paused project keeps its data.
+- "Today" is calculated in Gulf Standard Time (UTC+4).
+- Stock on site is received minus consumed across all reports, so it is only as good as the delivery reporting.
