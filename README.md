@@ -40,7 +40,7 @@ spacing, so the *العربية* switch flips the whole interface to right-to-le
 1. Create an account at supabase.com and a new project. Pick a region close to the site (e.g. Frankfurt or Mumbai for the UAE).
 2. **SQL Editor → New query**: paste all of `supabase/schema.sql` and run it.
 3. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". People join only by invitation.
-4. **Authentication → URL Configuration**: set *Site URL* to your app address (e.g. `https://sitetrack-yourcompany.netlify.app`, or `http://localhost:3000` while testing) and add `<that address>/auth/confirm` under *Redirect URLs*.
+4. **Authentication → URL Configuration**: set *Site URL* to your app address (e.g. `https://ankconstructions.netlify.app`, or `http://localhost:3000` while testing) and add `<that address>/auth/confirm` under *Redirect URLs*.
 5. **Email templates**: the default Supabase templates work as they are. (Editing them needs custom SMTP, step 2.3.)
 6. **Project Settings → API Keys**: copy the Project URL, the publishable key (`sb_publishable_…`) and a secret key (`sb_secret_…`). The secret key goes only into `.env.local` and Netlify, never into chat or the repository.
 
@@ -67,7 +67,7 @@ off, create it in Supabase: **Authentication → Users → Add user → Create n
    Netlify detects Next.js and uses the settings in `netlify.toml`; leave them as they are.
 3. Before the first deploy, open **Site configuration → Environment variables** and add every
    variable from `.env.example` with your real values. Set `NEXT_PUBLIC_SITE_URL` to the
-   Netlify address (e.g. `https://sitetrack-yourcompany.netlify.app`).
+   Netlify address (e.g. `https://ankconstructions.netlify.app`).
 4. Deploy, then put the same address in Supabase step 1.4 (Site URL and Redirect URLs).
 Every push to the `main` branch redeploys automatically.
 
