@@ -11,7 +11,12 @@ export async function signIn(_: LoginState, formData: FormData): Promise<LoginSt
     email: String(formData.get("email") ?? "").trim(),
     password: String(formData.get("password") ?? ""),
   });
-  if (error) return { error: "Email or password is incorrect." };
+  if (error) {
+    if (error.code === "invalid_credentials") return { error: "Email or password is incorrect." };
+    if (error.code === "email_not_confirmed") return { error: "This email is not confirmed yet. Use the link in your invitation email." };
+    console.error("[auth] sign-in failed", error);
+    return { error: `Sign-in failed: ${error.message}` };
+  }
   redirect("/");
 }
 
