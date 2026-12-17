@@ -1,5 +1,6 @@
 -- SiteTrack schema for Supabase (Postgres).
 -- Run once in Supabase Dashboard > SQL Editor > New query > paste > Run.
+-- After this file, run every file in supabase/migrations/ in order.
 
 -- ============ Types ============
 create type public.user_role as enum ('admin', 'pm', 'site_engineer', 'foreman');

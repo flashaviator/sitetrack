@@ -12,11 +12,27 @@ export async function saveProfile(_: AccountState, formData: FormData): Promise<
     .update({
       full_name: String(formData.get("full_name") ?? "").trim(),
       phone: String(formData.get("phone") ?? "").trim() || null,
-      email_notifications: formData.get("email_notifications") === "on",
     })
     .eq("id", profile.id);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
+  return { message: "Saved." };
+}
+
+export async function saveNotifications(_: AccountState, formData: FormData): Promise<AccountState> {
+  const { supabase, profile } = await requireProfile();
+  const mode = String(formData.get("report_email") ?? profile.report_email ?? "instant");
+  const hour = parseInt(String(formData.get("digest_hour") ?? profile.digest_hour ?? 19), 10);
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      email_notifications: formData.get("email_notifications") === "on",
+      report_email: ["instant", "digest", "off"].includes(mode) ? mode : "instant",
+      digest_hour: hour >= 0 && hour <= 23 ? hour : 19,
+    })
+    .eq("id", profile.id);
+  if (error) return { error: error.message };
+  revalidatePath("/account");
   return { message: "Saved." };
 }
 

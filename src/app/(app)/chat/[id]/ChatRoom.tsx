@@ -52,7 +52,7 @@ export function ChatRoom({ conversationId, me, initial, names }: { conversationI
         {!messages.length && <p className="py-10 text-center text-sm text-stone-500">No messages yet. Say hello to the team.</p>}
         {messages.map((m) => {
           const d = new Date(m.created_at);
-          const day = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+          const day = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Dubai" });
           const showDay = day !== lastDay;
           lastDay = day;
           const mine = m.sender_id === me;
@@ -60,10 +60,10 @@ export function ChatRoom({ conversationId, me, initial, names }: { conversationI
             <div key={m.id}>
               {showDay && <div className="my-4 text-center text-xs uppercase tracking-wider text-stone-500">{day}</div>}
               <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[80%] rounded-md px-4 py-2.5 ${mine ? "bg-accent text-white" : "bg-sand-100 text-ink"}`}>
+                <div className={`max-w-[80%] rounded-md px-4 py-2.5 ${mine ? "bg-accent text-on-accent" : "bg-sand-100 text-ink"}`}>
                   {!mine && <div className="mb-0.5 text-xs font-semibold text-bronze">{names[m.sender_id] ?? "Former member"}</div>}
                   <div className="whitespace-pre-wrap break-words text-sm">{m.body}</div>
-                  <div className={`mt-1 text-[11px] ${mine ? "text-white/60" : "text-stone-500"}`}>{d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</div>
+                  <div className={`mt-1 text-[11px] ${mine ? "text-on-accent/60" : "text-stone-500"}`}>{d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" })}</div>
                 </div>
               </div>
             </div>

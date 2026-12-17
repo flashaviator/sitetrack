@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
 import { getDict } from "@/lib/i18n";
-import { displayName, fmtDate, fmtQty, today, type Role } from "@/lib/constants";
+import { addDays, displayName, fmtDate, fmtQty, levelOptions, today, type Role } from "@/lib/constants";
+import { BarChart, HBars, LevelHeatmap } from "@/components/charts";
 import { PageHeader, Empty } from "@/components/PageHeader";
 import { RoleBadge } from "@/components/RoleBadge";
 
@@ -36,12 +37,44 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const site = sites.find((s) => s.id === sp.site) ?? sites[0];
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today();
 
-  const [{ data: lineData }, { data: dayReports }, { data: members }] = await Promise.all([
+  const from14 = addDays(date, -13);
+  const [{ data: lineData }, { data: dayReports }, { data: members }, { data: recent }, { data: actData }] = await Promise.all([
     supabase.from("report_lines").select("*").eq("site_id", site.id).lte("report_date", date),
     supabase.from("daily_reports").select("id, submitted_by, manpower, status").eq("site_id", site.id).eq("report_date", date),
-    supabase.from("site_members").select("profiles(id, full_name, email, role, active)").eq("site_id", site.id),
+    supabase.from("site_members").select("profiles!site_members_user_id_fkey(id, full_name, email, role, active)").eq("site_id", site.id),
+    supabase.from("daily_reports").select("report_date, manpower").eq("site_id", site.id).gte("report_date", from14).lte("report_date", date),
+    supabase.from("activity_lines").select("activity_name, unit, qty, level").eq("site_id", site.id).lte("report_date", date),
   ]);
   const lines = (lineData ?? []) as Line[];
+
+  // ---- Charts data
+  const days14 = Array.from({ length: 14 }, (_, i) => addDays(from14, i));
+  const short = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const mpByDay = new Map<string, number>();
+  (recent ?? []).forEach((r) => mpByDay.set(r.report_date, (mpByDay.get(r.report_date) ?? 0) + (r.manpower ?? 0)));
+  const manpowerBars = days14.map((d) => ({ key: d, label: d.slice(8), value: mpByDay.get(d) ?? 0, tip: `${short(d)}: ${mpByDay.get(d) ?? 0} workers` }));
+
+  const consumed14 = new Map<string, { name: string; unit: string; total: number; byDay: Map<string, number> }>();
+  lines.filter((l) => l.report_date >= from14 && Number(l.qty_consumed) > 0).forEach((l) => {
+    const m = consumed14.get(l.material_id) ?? { name: l.material_name, unit: l.unit, total: 0, byDay: new Map() };
+    m.total += Number(l.qty_consumed);
+    m.byDay.set(l.report_date, (m.byDay.get(l.report_date) ?? 0) + Number(l.qty_consumed));
+    consumed14.set(l.material_id, m);
+  });
+  const topConsumed = [...consumed14.values()].sort((a, b) => b.total - a.total).slice(0, 4);
+
+  const acts = (actData ?? []) as { activity_name: string; unit: string; qty: number; level: string | null }[];
+  const actCols = [...new Map(acts.map((a) => [a.activity_name, { name: a.activity_name, unit: a.unit }])).values()];
+  const levelOrder = levelOptions(200);
+  const usedLevels = [...new Set(acts.map((a) => a.level ?? "Not set"))].sort((a, b) => {
+    const ia = levelOrder.indexOf(a), ib = levelOrder.indexOf(b);
+    return (ib < 0 ? -1 : ib) - (ia < 0 ? -1 : ia); // top floor first, like an elevation drawing
+  });
+  const heat = new Map<string, number>();
+  acts.forEach((a) => {
+    const k = `${a.level ?? "Not set"}|${a.activity_name}`;
+    heat.set(k, (heat.get(k) ?? 0) + Number(a.qty));
+  });
 
   // Aggregate per material: today's movement and cumulative totals to date.
   type Agg = { id: string; code: string; name: string; category: string; unit: string; rec: number; con: number; req: number; totRec: number; totCon: number };
@@ -99,6 +132,52 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         {stat("Requirements", todayRows.filter((r) => r.req > 0).length, "raised today", todayRows.some((r) => r.req > 0) ? "bronze" : undefined)}
         {stat("Manpower", manpower || "–", "total reported")}
       </div>
+
+      <div className="mb-10 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+        <section className="card p-5">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="font-semibold">Manpower · last 14 days</h2>
+            <Link href={`/reports/day?site=${site.id}&date=${date}`} className="text-sm text-accent hover:underline">Site report for {short(date)}</Link>
+          </div>
+          <BarChart data={manpowerBars} unit="workers" highlightLast />
+          <p className="mt-2 text-xs text-stone-500">Workers reported per day, all foremen and engineers combined. The selected day is in bronze.</p>
+        </section>
+        <section className="card p-5">
+          <h2 className="mb-4 font-semibold">Open requirements by due date</h2>
+          <HBars rows={[
+            { label: "Overdue", value: reqs.filter((l) => l.required_by && l.required_by < date).length, tone: "alert" },
+            { label: "Due in 7 days", value: reqs.filter((l) => l.required_by && l.required_by >= date && l.required_by <= addDays(date, 7)).length, tone: "bronze" },
+            { label: "Later", value: reqs.filter((l) => l.required_by && l.required_by > addDays(date, 7)).length, tone: "accent" },
+            { label: "No date set", value: reqs.filter((l) => !l.required_by).length, tone: "muted" },
+          ]} />
+          <p className="mt-4 text-xs text-stone-500">Material requirements raised in the last 14 days. Details in the table below.</p>
+        </section>
+      </div>
+
+      {topConsumed.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-3 text-lg font-semibold">Materials consumed per day <span className="text-sm font-normal text-stone-500">· top {topConsumed.length}, last 14 days</span></h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {topConsumed.map((m) => (
+              <div key={m.name} className="card p-4">
+                <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
+                  <span className="font-medium">{m.name}</span>
+                  <span className="tabular-nums text-stone-500">{fmtQty(m.total)} {m.unit} total</span>
+                </div>
+                <BarChart height={120} unit={m.unit} data={days14.map((d) => ({ key: d, label: d.slice(8), value: m.byDay.get(d) ?? 0, tip: `${short(d)}: ${fmtQty(m.byDay.get(d) ?? 0)} ${m.unit}` }))} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {actCols.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-1 text-lg font-semibold">Work progress by level</h2>
+          <p className="mb-3 text-sm text-stone-500">Total quantity completed on each level up to {fmtDate(date)}. Darker means more of that activity done.</p>
+          <div className="card"><LevelHeatmap levels={usedLevels} activities={actCols} cells={heat} /></div>
+        </section>
+      )}
 
       <section className="mb-10">
         <div className="mb-3 flex items-end justify-between">

@@ -2,8 +2,8 @@ import type { Role } from "@/lib/constants";
 
 const LABEL: Record<Role, string> = { admin: "Admin", pm: "PM", site_engineer: "Site engineer", foreman: "Foreman" };
 const STYLE: Record<Role, string> = {
-  admin: "bg-ink text-white",
-  pm: "bg-accent text-white",
+  admin: "bg-ink text-sand-100",
+  pm: "bg-accent text-on-accent",
   site_engineer: "bg-accent-50 text-accent",
   foreman: "bg-sand-200 text-stone-700",
 };

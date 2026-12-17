@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireProfile, isManager } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail, table, esc } from "@/lib/email";
-import { displayName, fmtDate, fmtQty } from "@/lib/constants";
+import { sendEmail, esc } from "@/lib/email";
+import { fmtDate } from "@/lib/constants";
+import { REPORT_SELECT, ROLE_TITLE, shapeReport } from "@/lib/siteday";
+import { reportHtml, reportRecipients } from "@/lib/report-email";
 
 export type ReportState = { error?: string };
 
@@ -15,9 +17,15 @@ type ItemInput = {
   qty_consumed: number;
   qty_required: number;
   required_by: string | null;
+  level: string | null;
+  elevation: string | null;
   location: string | null;
   remarks: string | null;
 };
+type RawCrew = { workers: string; level: string; elevation: string; activities: { activity_id: string; qty: string; level: string; elevation: string; remarks: string }[] };
+
+const clean = (v: unknown, max = 40) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function submitReport(_: ReportState, formData: FormData): Promise<ReportState> {
   const { supabase, profile } = await requireProfile();
@@ -26,25 +34,45 @@ export async function submitReport(_: ReportState, formData: FormData): Promise<
   const reportDate = String(formData.get("report_date") ?? "");
   const manpowerRaw = String(formData.get("manpower") ?? "");
   let items: ItemInput[];
+  let crews: { workers: number; level: string | null; elevation: string | null; activities: { activity_id: string; qty: number; level: string | null; elevation: string | null; remarks: string | null }[] }[];
   try {
-    items = (JSON.parse(String(formData.get("items") ?? "[]")) as ItemInput[])
+    items = (JSON.parse(String(formData.get("items") ?? "[]")) as Record<string, string>[])
       .filter((i) => i.material_id)
       .map((i) => ({
         material_id: i.material_id,
         qty_received: Math.max(0, Number(i.qty_received) || 0),
         qty_consumed: Math.max(0, Number(i.qty_consumed) || 0),
         qty_required: Math.max(0, Number(i.qty_required) || 0),
-        required_by: i.required_by || null,
-        location: i.location?.trim() || null,
-        remarks: i.remarks?.trim() || null,
+        required_by: DAY.test(i.required_by ?? "") ? i.required_by : null,
+        level: clean(i.level),
+        elevation: clean(i.elevation),
+        location: clean(i.location, 200),
+        remarks: clean(i.remarks, 500),
       }))
       .filter((i) => i.qty_received || i.qty_consumed || i.qty_required);
+    crews = (JSON.parse(String(formData.get("crews") ?? "[]")) as RawCrew[])
+      .map((c) => ({
+        workers: Math.min(500, Math.max(0, parseInt(c.workers, 10) || 0)),
+        level: clean(c.level),
+        elevation: clean(c.elevation),
+        activities: (c.activities ?? [])
+          .filter((a) => a.activity_id && Number(a.qty) > 0)
+          .map((a) => ({
+            activity_id: a.activity_id,
+            qty: Math.max(0, Number(a.qty) || 0),
+            level: clean(a.level) ?? clean(c.level),
+            elevation: clean(a.elevation) ?? clean(c.elevation),
+            remarks: clean(a.remarks, 500),
+          })),
+      }))
+      .filter((c) => c.workers || c.activities.length);
   } catch {
-    return { error: "Could not read the material lines." };
+    return { error: "Could not read the report lines." };
   }
   if (!siteId) return { error: "Choose a site." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(reportDate)) return { error: "Choose a report date." };
-  if (!items.length) return { error: "Add at least one material line with a quantity." };
+  if (!DAY.test(reportDate)) return { error: "Choose a report date." };
+  if (!items.length && !crews.length) return { error: "Add at least one crew with an activity, or a material line with a quantity." };
+  if (crews.some((c) => !c.workers)) return { error: "Enter the number of workers for every crew." };
 
   // One report per person, site and day. Re-submitting replaces it while it is unreviewed.
   const { data: existing } = await supabase
@@ -60,7 +88,9 @@ export async function submitReport(_: ReportState, formData: FormData): Promise<
     site_id: siteId,
     report_date: reportDate,
     submitted_by: profile.id,
-    manpower: manpowerRaw === "" ? null : Math.max(0, parseInt(manpowerRaw, 10) || 0),
+    manpower: crews.length
+      ? crews.reduce((s, c) => s + c.workers, 0)
+      : manpowerRaw === "" ? null : Math.max(0, parseInt(manpowerRaw, 10) || 0),
     work_done: String(formData.get("work_done") ?? "").trim() || null,
     notes: String(formData.get("notes") ?? "").trim() || null,
   };
@@ -69,55 +99,62 @@ export async function submitReport(_: ReportState, formData: FormData): Promise<
   if (reportId) {
     const { error } = await supabase.from("daily_reports").update(fields).eq("id", reportId);
     if (error) return { error: error.message };
-    await supabase.from("daily_report_items").delete().eq("report_id", reportId);
+    await Promise.all([
+      supabase.from("daily_report_items").delete().eq("report_id", reportId),
+      supabase.from("report_crews").delete().eq("report_id", reportId),
+    ]);
   } else {
     const { data, error } = await supabase.from("daily_reports").insert(fields).select("id").single();
     if (error) return { error: error.message.includes("row-level") ? "You are not assigned to this site." : error.message };
     reportId = data.id;
   }
 
-  const { error: itemsError } = await supabase.from("daily_report_items").insert(items.map((i) => ({ ...i, report_id: reportId })));
-  if (itemsError) return { error: itemsError.message };
+  if (items.length) {
+    const { error } = await supabase.from("daily_report_items").insert(items.map((i) => ({ ...i, report_id: reportId })));
+    if (error) return { error: error.message };
+  }
+  if (crews.length) {
+    const { data: crewRows, error } = await supabase
+      .from("report_crews")
+      .insert(crews.map((c, i) => ({ report_id: reportId, position: i + 1, workers: c.workers, level: c.level, elevation: c.elevation })))
+      .select("id, position");
+    if (error) return { error: error.message };
+    const idByPos = new Map((crewRows ?? []).map((r) => [r.position as number, r.id as string]));
+    const acts = crews.flatMap((c, i) => c.activities.map((a) => ({ ...a, crew_id: idByPos.get(i + 1)! })));
+    if (acts.length) {
+      const { error: aErr } = await supabase.from("report_activities").insert(acts);
+      if (aErr) return { error: aErr.message };
+    }
+  }
 
-  await notifyReport(reportId!, !!existing, profile);
+  await notifyReport(reportId!, !!existing, profile.id);
   revalidatePath("/");
   revalidatePath("/reports");
   redirect(`/reports/${reportId}?submitted=1`);
 }
 
-/** Email the project managers on the site (and all PMs if none are assigned). */
-async function notifyReport(reportId: string, updated: boolean, author: { id: string; full_name: string; email: string; role: string }) {
+/** Instant emails to everyone on the site who chose "each report" (the others get the evening digest). */
+async function notifyReport(reportId: string, updated: boolean, authorId: string) {
   try {
     const admin = createAdminClient();
-    const { data: report } = await admin.from("daily_reports").select("id, site_id, report_date, manpower, work_done, notes, sites(name, code)").eq("id", reportId).single();
-    if (!report) return;
-    const site = report.sites as unknown as { name: string; code: string };
-    const { data: lines } = await admin.from("report_lines").select("*").eq("report_id", reportId).order("material_code");
-
-    const { data: members } = await admin.from("site_members").select("profiles(id, email, role, active, email_notifications)").eq("site_id", report.site_id);
-    type P = { id: string; email: string; role: string; active: boolean; email_notifications: boolean };
-    let pms = (members ?? []).map((m) => m.profiles as unknown as P).filter((p) => p && p.role === "pm");
-    if (!pms.length) {
-      const { data } = await admin.from("profiles").select("id, email, role, active, email_notifications").eq("role", "pm");
-      pms = (data ?? []) as P[];
-    }
-    const to = pms.filter((p) => p.active && p.email_notifications && p.id !== author.id).map((p) => p.email);
+    const { data: raw } = await admin.from("daily_reports").select(`site_id, report_date, sites(name, code), ${REPORT_SELECT}`).eq("id", reportId).single();
+    if (!raw) return;
+    const site = raw.sites as unknown as { name: string; code: string };
+    const report = shapeReport(raw as never);
+    const to = (await reportRecipients(admin, raw.site_id, [authorId], authorId)).filter((p) => p.report_email === "instant").map((p) => p.email);
     if (!to.length) return;
 
-    const rows = (lines ?? []).map((l) => [`${l.material_name} (${l.unit})`, fmtQty(l.qty_received), fmtQty(l.qty_consumed), fmtQty(l.qty_required)]);
-    const needs = (lines ?? []).filter((l) => Number(l.qty_required) > 0);
+    const needs = report.materials.filter((m) => m.required > 0).length;
     const body = `
       <p style="margin:0 0 4px;font-size:14px"><strong>${esc(site.code)} · ${esc(site.name)}</strong></p>
-      <p style="margin:0 0 16px;font-size:14px;color:#4a4336">${fmtDate(report.report_date)} · submitted by ${esc(displayName(author))} (${esc(author.role.replace("_", " "))})${report.manpower != null ? ` · manpower ${report.manpower}` : ""}</p>
-      ${needs.length ? `<p style="margin:0 0 8px;padding:10px 12px;background:#f5ece1;border-radius:4px;font-size:14px;color:#6b4a26"><strong>${needs.length} material requirement${needs.length > 1 ? "s" : ""}</strong> raised in this report.</p>` : ""}
-      ${table(["Material", "Received", "Consumed", "Required"], rows)}
-      ${report.work_done ? `<p style="margin:16px 0 0;font-size:14px"><strong>Work done:</strong> ${esc(report.work_done)}</p>` : ""}
-      ${report.notes ? `<p style="margin:8px 0 0;font-size:14px"><strong>Notes:</strong> ${esc(report.notes)}</p>` : ""}`;
+      <p style="margin:0 0 8px;font-size:14px;color:#4a4336">${fmtDate(raw.report_date)} · ${esc(ROLE_TITLE[report.role])}: ${esc(report.author)} · manpower ${report.manpower}</p>
+      ${needs ? `<p style="margin:0 0 8px;padding:10px 12px;background:#f5ece1;border-radius:4px;font-size:14px;color:#6b4a26"><strong>${needs} material requirement${needs > 1 ? "s" : ""}</strong> raised in this report.</p>` : ""}
+      ${reportHtml(report)}`;
 
     await sendEmail(
       to,
-      `${updated ? "Updated" : "New"} daily report · ${site.code} · ${fmtDate(report.report_date)}${needs.length ? ` · ${needs.length} required` : ""}`,
-      `${updated ? "Updated" : "New"} daily material report`,
+      `${updated ? "Updated" : "New"} daily report · ${site.code} · ${report.author} · ${fmtDate(raw.report_date)}${needs ? ` · ${needs} required` : ""}`,
+      `${updated ? "Updated" : "New"} daily work report`,
       body,
       { label: "Open report", path: `/reports/${reportId}` },
     );

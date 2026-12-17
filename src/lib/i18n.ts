@@ -26,6 +26,10 @@ const en = {
   role_site_engineer: "Site engineer",
   role_foreman: "Foreman",
   language: "العربية",
+  themeDark: "Switch to dark mode",
+  themeAmbient: "Switch to ambient light mode",
+  organization: "Organization",
+  siteReport: "Site report",
 };
 
 const ar: Partial<typeof en> = {
@@ -54,6 +58,10 @@ const ar: Partial<typeof en> = {
   role_site_engineer: "مهندس الموقع",
   role_foreman: "مشرف العمال",
   language: "English",
+  themeDark: "الوضع الداكن",
+  themeAmbient: "الوضع الفاتح الهادئ",
+  organization: "الهيكل التنظيمي",
+  siteReport: "تقرير الموقع",
 };
 
 export type Dict = typeof en;

@@ -36,7 +36,16 @@ function parseFrom(from: string) {
  * SMTP_PASS are set; otherwise Brevo (BREVO_API_KEY) or Resend (RESEND_API_KEY);
  * otherwise logs and skips.
  */
-export async function sendEmail(to: string[], subject: string, title: string, bodyHtml: string, cta?: { label: string; path: string }) {
+export type Attachment = { filename: string; content: Buffer; contentType: string };
+
+export async function sendEmail(
+  to: string[],
+  subject: string,
+  title: string,
+  bodyHtml: string,
+  cta?: { label: string; path: string },
+  attachments: Attachment[] = [],
+) {
   const recipients = [...new Set(to.filter(Boolean))];
   if (!recipients.length) return;
   const html = layout(title, bodyHtml, cta);
@@ -50,7 +59,7 @@ export async function sendEmail(to: string[], subject: string, title: string, bo
       secure: port === 465,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
     });
-    const results = await Promise.allSettled(recipients.map((email) => transport.sendMail({ from, to: email, subject, html })));
+    const results = await Promise.allSettled(recipients.map((email) => transport.sendMail({ from, to: email, subject, html, attachments })));
     results.forEach((r) => r.status === "rejected" && console.error("[email] SMTP send failed", r.reason));
     return;
   }
@@ -64,6 +73,7 @@ export async function sendEmail(to: string[], subject: string, title: string, bo
         sender,
         subject,
         htmlContent: html,
+        ...(attachments.length ? { attachment: attachments.map((a) => ({ name: a.filename, content: a.content.toString("base64") })) } : {}),
         messageVersions: recipients.map((email) => ({ to: [{ email }] })),
       }),
     });
@@ -73,7 +83,7 @@ export async function sendEmail(to: string[], subject: string, title: string, bo
 
   if (process.env.RESEND_API_KEY) {
     const resend = new Resend(process.env.RESEND_API_KEY);
-    const results = await resend.batch.send(recipients.map((email) => ({ from, to: [email], subject, html })));
+    const results = await resend.batch.send(recipients.map((email) => ({ from, to: [email], subject, html, ...(attachments.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content })) } : {}) })));
     if (results.error) console.error("[email] Resend send failed", results.error);
     return;
   }

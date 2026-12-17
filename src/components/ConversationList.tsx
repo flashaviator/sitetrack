@@ -3,8 +3,11 @@ import type { ConvSummary } from "@/lib/chat";
 
 function when(iso: string) {
   const d = new Date(iso);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return sameDay ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  const day = (x: Date) => x.toLocaleDateString("en-GB", { timeZone: "Asia/Dubai" });
+  const sameDay = day(d) === day(new Date());
+  return sameDay
+    ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" })
+    : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Asia/Dubai" });
 }
 
 export function ConversationList({ items, activeId }: { items: ConvSummary[]; activeId?: string }) {
