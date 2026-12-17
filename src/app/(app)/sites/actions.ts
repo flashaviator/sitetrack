@@ -36,6 +36,8 @@ export async function updateSite(formData: FormData) {
       location: String(formData.get("location") ?? "").trim() || null,
       client: String(formData.get("client") ?? "").trim() || null,
       status: String(formData.get("status") ?? "active"),
+      level_count: Math.min(200, Math.max(1, parseInt(String(formData.get("level_count") ?? "30"), 10) || 30)),
+      elevation_count: Math.min(26, Math.max(1, parseInt(String(formData.get("elevation_count") ?? "4"), 10) || 4)),
     })
     .eq("id", id);
   revalidatePath(`/sites/${id}`);

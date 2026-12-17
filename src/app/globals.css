@@ -1,29 +1,56 @@
 @import "tailwindcss";
 
 /*
-  Palette: sand and stone neutrals with a deep green accent and a bronze
-  secondary, the restrained look used by Gulf developers and authorities.
+  Two themes, both easy on the eyes on site:
+  - "ambient" (default light): muted sand tones, no pure white, low glare.
+  - "dark": warm charcoal with a lighter green accent.
+  Components use the tokens below, so a theme only redefines them.
   All spacing uses logical properties (ps/pe/ms/me/start/end) so the layout
   mirrors correctly when the page is switched to Arabic (dir="rtl").
 */
 @theme {
-  --color-sand-50: #faf8f4;
-  --color-sand-100: #f4f1ea;
-  --color-sand-200: #ebe5d8;
-  --color-sand-300: #e3ddd0;
-  --color-stone-500: #7a6e5a;
-  --color-stone-700: #4a4336;
-  --color-ink: #1d1b17;
+  --color-sand-50: #f6f1e7;
+  --color-sand-100: #ece5d6;
+  --color-sand-200: #e2d9c6;
+  --color-sand-300: #d6ccb6;
+  --color-surface: #f8f4ec;
+  --color-stone-500: #6e624b;
+  --color-stone-700: #463e30;
+  --color-ink: #2a251d;
   --color-accent: #123c3a;
   --color-accent-600: #1b524f;
-  --color-accent-50: #e7efed;
-  --color-bronze: #9a6b3a;
-  --color-bronze-50: #f5ece1;
-  --color-alert: #a23b2a;
-  --color-alert-50: #f7e7e3;
+  --color-accent-50: #dfe8e2;
+  --color-on-accent: #f6f1e7;
+  --color-brand: #123c3a;
+  --color-bronze: #87592b;
+  --color-bronze-50: #f0e3d0;
+  --color-alert: #9e3626;
+  --color-alert-50: #f3dfd8;
 
   --font-sans: var(--font-plex), var(--font-plex-ar), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html { color-scheme: light; }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-sand-50: #1b1916;
+  --color-sand-100: #141210;
+  --color-sand-200: #2a2622;
+  --color-sand-300: #39342d;
+  --color-surface: #1f1c18;
+  --color-stone-500: #a3967f;
+  --color-stone-700: #cdc2ad;
+  --color-ink: #ebe4d6;
+  --color-accent: #7fbfb2;
+  --color-accent-600: #98cfc4;
+  --color-accent-50: #1d302c;
+  --color-on-accent: #0f1f1d;
+  --color-bronze: #d6a56f;
+  --color-bronze-50: #33271a;
+  --color-alert: #ec8f7c;
+  --color-alert-50: #3a201b;
 }
 
 html[dir="rtl"] {
@@ -42,22 +69,22 @@ body {
     @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply bg-accent text-white hover:bg-accent-600;
+    @apply bg-accent text-on-accent hover:bg-accent-600;
   }
   .btn-secondary {
-    @apply border border-sand-300 bg-white text-ink hover:bg-sand-50;
+    @apply border border-sand-300 bg-surface text-ink hover:bg-sand-50;
   }
   .btn-danger {
-    @apply border border-alert/30 bg-white text-alert hover:bg-alert-50;
+    @apply border border-alert/30 bg-surface text-alert hover:bg-alert-50;
   }
   .input {
-    @apply block w-full rounded border border-sand-300 bg-white px-3 py-2.5 text-sm text-ink placeholder:text-stone-500/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15;
+    @apply block w-full rounded border border-sand-300 bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-stone-500/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15;
   }
   .label {
     @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-stone-500;
   }
   .card {
-    @apply rounded-md border border-sand-300 bg-white;
+    @apply rounded-md border border-sand-300 bg-surface;
   }
   .eyebrow {
     @apply text-xs font-semibold uppercase tracking-[0.14em] text-stone-500;
@@ -81,3 +108,23 @@ body {
     @apply inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-semibold;
   }
 }
+
+/* Organization tree: vertical tree with connector lines, mirrors in RTL */
+.org-tree, .org-children { list-style: none; margin: 0; padding: 0; }
+.org-children { margin-inline-start: 1.25rem; padding-inline-start: 1.5rem; }
+.org-node { position: relative; padding-top: 0.75rem; }
+.org-children > .org-node::before {
+  content: ""; position: absolute; top: 2rem; inset-inline-start: -1.5rem;
+  width: 1.25rem; border-top: 1.5px solid var(--color-sand-300);
+}
+.org-children > .org-node::after {
+  content: ""; position: absolute; top: 0; bottom: 0; inset-inline-start: -1.5rem;
+  border-inline-start: 1.5px solid var(--color-sand-300);
+}
+.org-children > .org-node:last-child::after { bottom: auto; height: 2rem; }
+
+/* Charts */
+.chart-axis { stroke: var(--color-stone-500); stroke-width: 1; }
+.chart-grid { stroke: var(--color-sand-300); stroke-width: 1; stroke-dasharray: 2 3; }
+.chart-label { fill: var(--color-stone-500); font-size: 10px; font-family: var(--font-sans); }
+.chart-bar:hover path { opacity: 0.75; }

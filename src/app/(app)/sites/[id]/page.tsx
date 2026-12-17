@@ -10,7 +10,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
   const { supabase } = await requireProfile(["admin", "pm"]);
   const [{ data: site }, { data: members }, { data: people }] = await Promise.all([
     supabase.from("sites").select("*").eq("id", id).maybeSingle(),
-    supabase.from("site_members").select("profiles(id, full_name, email, role)").eq("site_id", id),
+    supabase.from("site_members").select("profiles!site_members_user_id_fkey(id, full_name, email, role)").eq("site_id", id),
     supabase.from("profiles").select("id, full_name, email, role").eq("active", true).order("full_name"),
   ]);
   if (!site) notFound();
@@ -29,6 +29,11 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
           <div><label className="label">Project name</label><input name="name" defaultValue={site.name} className="input" required /></div>
           <div><label className="label">Location</label><input name="location" defaultValue={site.location ?? ""} className="input" /></div>
           <div><label className="label">Client / main contractor</label><input name="client" defaultValue={site.client ?? ""} className="input" /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="label">Levels (L01 to …)</label><input name="level_count" type="number" min={1} max={200} defaultValue={site.level_count ?? 30} className="input" /></div>
+            <div><label className="label">Elevations (E1 to …)</label><input name="elevation_count" type="number" min={1} max={26} defaultValue={site.elevation_count ?? 4} className="input" /></div>
+          </div>
+          <p className="-mt-2 text-xs text-stone-500">Sets the Level and Elevation dropdowns in daily reports. B1, GF and RF are always included.</p>
           <div>
             <label className="label">Status</label>
             <select name="status" defaultValue={site.status} className="input">
@@ -40,7 +45,7 @@ export default async function SitePage({ params }: { params: Promise<{ id: strin
 
         <section className="card p-6">
           <h2 className="mb-1 text-lg font-semibold">Site team</h2>
-          <p className="mb-5 text-sm text-stone-500">Team members can submit daily reports for this site. PMs on the team receive the report emails.</p>
+          <p className="mb-5 text-sm text-stone-500">Team members can submit daily reports for this site. PMs and site engineers on the team receive the report emails. Set who reports to whom under <a className="text-accent underline" href={`/organization?site=${site.id}`}>Organization</a>.</p>
           <form action={addSiteMember} className="mb-5 flex gap-2">
             <input type="hidden" name="site_id" value={site.id} />
             <select name="user_id" className="input" defaultValue="">

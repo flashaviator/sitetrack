@@ -1,5 +1,6 @@
 import { getDict } from "@/lib/i18n";
-import { toggleLanguage } from "@/app/actions";
+import { Toggles } from "@/components/Toggles";
+import { getTheme } from "@/lib/theme";
 import { LoginForm } from "./LoginForm";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -8,11 +9,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="grid min-h-screen md:grid-cols-[1fr_minmax(420px,520px)]">
-      <section className="relative hidden flex-col justify-between bg-accent p-12 text-sand-100 md:flex">
-        <div className="eyebrow !text-sand-300/80">{t.appName}</div>
+      <section className="relative hidden flex-col justify-between bg-brand p-12 text-[#f4f1ea] md:flex">
+        <div className="eyebrow !text-[#e3ddd0]/80">{t.appName}</div>
         <div className="max-w-md">
           <h1 className="text-4xl font-semibold leading-tight">Every metre of profile, every pane of glass, accounted for daily.</h1>
-          <p className="mt-6 text-sand-300/90">
+          <p className="mt-6 text-[#e3ddd0]/90">
             Daily material reports from the foreman, site engineer and project manager, gathered in one place for
             aluminium window, curtain wall and cladding sites.
           </p>
@@ -22,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {[0, 25, 50, 75, 100].map((x) => <line key={x} x1={x} y1="0" x2={x} y2="300" stroke="currentColor" strokeWidth="1.2" />)}
           {[0, 40, 80, 120, 160, 200, 240, 280].map((y) => <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="currentColor" strokeWidth="0.6" />)}
         </svg>
-        <div className="text-sm text-sand-300/70">Facade · Glazing · Aluminium works</div>
+        <div className="text-sm text-[#e3ddd0]/70">Facade · Glazing · Aluminium works</div>
       </section>
 
       <section className="flex flex-col justify-center px-6 py-12 sm:px-12">
@@ -31,9 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <div className="text-xl font-semibold text-accent">{t.appName}</div>
             <div className="text-sm text-stone-500">{t.tagline}</div>
           </div>
-          <form action={toggleLanguage}>
-            <button className="text-sm text-stone-500 hover:text-ink">{t.language}</button>
-          </form>
+          <Toggles t={t} theme={await getTheme()} />
         </div>
         <h2 className="mb-2 text-2xl font-semibold">{t.signIn}</h2>
         <p className="mb-8 text-sm text-stone-500">Accounts are created by your administrator. Check your email for an invitation.</p>

@@ -17,3 +17,10 @@ export async function toggleLanguage() {
   c.set("lang", next, { path: "/", maxAge: 60 * 60 * 24 * 365 });
   revalidatePath("/", "layout");
 }
+
+export async function toggleTheme() {
+  const c = await cookies();
+  const next = c.get("theme")?.value === "dark" ? "ambient" : "dark";
+  c.set("theme", next, { path: "/", maxAge: 60 * 60 * 24 * 365 });
+  revalidatePath("/", "layout");
+}
