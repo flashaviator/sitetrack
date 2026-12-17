@@ -5,7 +5,7 @@ Foremen, site engineers and project managers submit a daily report per site
 (received, consumed and required quantities per material). Project managers get
 an email with each report and see the totals on a dashboard.
 
-**Built with** Next.js 15, Supabase (Postgres, auth, realtime chat) and Resend (email).
+**Built with** Next.js 15, Supabase (Postgres, auth, realtime chat) and Gmail SMTP (email).
 All three have free plans that cover a single company's use.
 
 ## What it does
@@ -44,10 +44,12 @@ spacing, so the *العربية* switch flips the whole interface to right-to-le
 5. **Email templates**: the default Supabase templates work as they are. (Editing them needs custom SMTP, step 2.3.)
 6. **Project Settings → API Keys**: copy the Project URL, the publishable key (`sb_publishable_…`) and a secret key (`sb_secret_…`). The secret key goes only into `.env.local` and Netlify, never into chat or the repository.
 
-### 2. Resend (email) — free, 3,000 emails a month, 100 a day
-1. Create an account at resend.com and an API key.
-2. Until you verify your company domain (Domains → Add), Resend only delivers to your own address. Verify the domain to email the team.
-3. Recommended: in Supabase **Authentication → Emails → SMTP Settings**, enable custom SMTP with host `smtp.resend.com`, port `465`, user `resend`, password = your Resend API key. Supabase's built-in sender is limited to a few emails an hour, which is too few for invitations.
+### 2. Email — a Gmail account, free (about 500 emails a day)
+1. Use a Gmail account for the app, ideally a dedicated one like `ankconstructions.site@gmail.com`.
+2. Turn on **2-Step Verification** (myaccount.google.com → Security), then open **App passwords**, create one named "SiteTrack" and copy the 16-letter password.
+3. In Netlify add `SMTP_USER` (the Gmail address), `SMTP_PASS` (the app password, tick *Contains secret values*) and `EMAIL_FROM` = `SiteTrack <that gmail address>`. Remove any old `RESEND_API_KEY`.
+4. In Supabase **Authentication → Emails → SMTP Settings**, enable custom SMTP: host `smtp.gmail.com`, port `465`, username = the Gmail address, password = the app password, sender = the same address. Supabase's built-in sender only allows a few emails an hour, which is too few for invitations.
+(Brevo and Resend also work: set `BREVO_API_KEY` or `RESEND_API_KEY` instead. Resend needs your own domain.)
 
 ### 3. Run it
 ```bash

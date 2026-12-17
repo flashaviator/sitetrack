@@ -1,5 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
 const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
@@ -23,20 +24,61 @@ function layout(title: string, bodyHtml: string, cta?: { label: string; path: st
   </div></body></html>`;
 }
 
+/** "Name <email@x.com>" -> { name, email } */
+function parseFrom(from: string) {
+  const m = from.match(/^\s*"?([^"<]*)"?\s*<([^>]+)>\s*$/);
+  return m ? { name: m[1].trim() || "SiteTrack", email: m[2].trim() } : { name: "SiteTrack", email: from.trim() };
+}
+
+/**
+ * Sends one email per recipient, so addresses are never exposed to each other.
+ * Uses SMTP (e.g. a Gmail account with an app password) when SMTP_USER and
+ * SMTP_PASS are set; otherwise Brevo (BREVO_API_KEY) or Resend (RESEND_API_KEY);
+ * otherwise logs and skips.
+ */
 export async function sendEmail(to: string[], subject: string, title: string, bodyHtml: string, cta?: { label: string; path: string }) {
   const recipients = [...new Set(to.filter(Boolean))];
   if (!recipients.length) return;
-  if (!process.env.RESEND_API_KEY) {
-    console.warn(`[email] RESEND_API_KEY not set; skipped "${subject}" to ${recipients.length} recipient(s)`);
+  const html = layout(title, bodyHtml, cta);
+  const from = process.env.EMAIL_FROM || (process.env.SMTP_USER ? `SiteTrack <${process.env.SMTP_USER}>` : "SiteTrack <onboarding@resend.dev>");
+
+  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+    const port = Number(process.env.SMTP_PORT || 465);
+    const transport = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || "smtp.gmail.com",
+      port,
+      secure: port === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    });
+    const results = await Promise.allSettled(recipients.map((email) => transport.sendMail({ from, to: email, subject, html })));
+    results.forEach((r) => r.status === "rejected" && console.error("[email] SMTP send failed", r.reason));
     return;
   }
-  const resend = new Resend(process.env.RESEND_API_KEY);
-  const from = process.env.EMAIL_FROM ?? "SiteTrack <onboarding@resend.dev>";
-  // One email per recipient, so addresses are never exposed to each other.
-  const results = await resend.batch.send(
-    recipients.map((email) => ({ from, to: [email], subject, html: layout(title, bodyHtml, cta) })),
-  );
-  if (results.error) console.error("[email] send failed", results.error);
+
+  if (process.env.BREVO_API_KEY) {
+    const sender = parseFrom(from);
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": process.env.BREVO_API_KEY, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender,
+        subject,
+        htmlContent: html,
+        messageVersions: recipients.map((email) => ({ to: [{ email }] })),
+      }),
+    });
+    if (!res.ok) console.error("[email] Brevo send failed", res.status, await res.text());
+    return;
+  }
+
+  if (process.env.RESEND_API_KEY) {
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const results = await resend.batch.send(recipients.map((email) => ({ from, to: [email], subject, html })));
+    if (results.error) console.error("[email] Resend send failed", results.error);
+    return;
+  }
+
+  console.warn(`[email] no email service configured; skipped "${subject}" to ${recipients.length} recipient(s)`);
 }
 
 export function table(headers: string[], rows: (string | number)[][]) {
